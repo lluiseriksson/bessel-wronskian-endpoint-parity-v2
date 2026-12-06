@@ -1,0 +1,45 @@
+{
+  "precision_dps": 180,
+  "target_rate_exact": "2.34314575050762",
+  "table": [
+    {
+      "beta": 8,
+      "endpoint_ratio": "3.86868117333e-5",
+      "log_ratio": "-10.1600118",
+      "next_fitted_rate": "2.10683103",
+      "c3_over_rho": "0.887137598577",
+      "c3_int_rel_err": "3.126e-180"
+    },
+    {
+      "beta": 16,
+      "endpoint_ratio": "1.85217582882e-12",
+      "log_ratio": "-27.01466004",
+      "next_fitted_rate": "2.230161",
+      "c3_over_rho": "0.00321444069751",
+      "c3_int_rel_err": "9.632e-177"
+    },
+    {
+      "beta": 32,
+      "endpoint_ratio": "5.90114568133e-28",
+      "log_ratio": "-62.69723609",
+      "next_fitted_rate": "2.28785244",
+      "c3_over_rho": "1.03528544443e-9",
+      "c3_int_rel_err": "6.34e-169"
+    },
+    {
+      "beta": 64,
+      "endpoint_ratio": "9.45545115948e-60",
+      "log_ratio": "-135.9085142",
+      "next_fitted_rate": null,
+      "c3_over_rho": "2.43619857336e-24",
+      "c3_int_rel_err": "2.079e-155"
+    }
+  ],
+  "beta_32_checks": {
+    "d": "1e-4",
+    "cubic_quotient": "1.0000009109773",
+    "c3_over_A1": "1.27069464083e-12",
+    "rho_over_c3": "965917182.9209"
+  },
+  "strict_ratio_lower_bound_grid": "PASS"
+}

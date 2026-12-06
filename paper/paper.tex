@@ -1,0 +1,662 @@
+\documentclass[11pt]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[left=1.15in,right=0.95in,top=0.92in,bottom=0.92in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{conjecture}[theorem]{Conjecture}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\W}{\mathcal{W}}
+\newcommand{\T}{\mathbb{T}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\N}{\mathbb{N}}
+
+\title{\textbf{Endpoint Parity Loss in a Bessel Wronskian:\\
+Pointwise-Positive Endpoint Closure, Quantitative Ratio Ordering, and an Exact Obstruction to Kernel-and-Anchor Proofs of Global Ratio Monotonicity}}
+
+\author{Lluis Eriksson\\[4pt]
+\small Independent Researcher, \"Ostersund, Sweden\\
+\small \texttt{lluiseriksson@gmail.com} $\;\cdot\;$ \texttt{editor@airr.science}\\[4pt]
+\small AIRR Record: \href{https://airr.science/papers/ARR-2026-3FHSR0Q6W49X38F6/}{\texttt{ARR-2026-3FHSR0Q6W49X38F6}} (v2)\\
+\small Code \& Verification: \href{https://github.com/lluiseriksson/bessel-wronskian-endpoint-parity-v2}{\texttt{github.com/lluiseriksson/bessel-wronskian-endpoint-parity-v2}} (tag \texttt{v1.0.0})}
+
+\date{December 6, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+For $\beta > 0$, let $I_m = I_m(\beta)$ denote the modified Bessel function of the first kind and define
+\[
+a_m = I_m^2\bigl((m-1)I_{m-1}^2 + (m+1)I_{m+1}^2\bigr),
+\qquad
+b_m = m I_m^4 \qquad (m \ge 1),
+\]
+with sine sums $F_A(t) = \sum_{m \ge 1} a_m \sin(mt)$ and $F_B(t) = \sum_{m \ge 1} b_m \sin(mt)$ arising from the Wronskian reduction of ratio monotonicity for a killed von Mises bridge. The Wronskian $\W = 2(F_A' F_B - F_A F_B')$ is strictly negative on $(0,\pi)$ precisely when $F_A/F_B$ is strictly decreasing. We isolate what can and cannot be proved from the Neumann--Graf kernels $K_+(\varphi) = I_0(2\beta\cos(\varphi/2))$ and $K_-(\varphi) = I_0(2\beta\sin(\varphi/2))$, coefficient positivity, global strict ratio ordering, and the small-coupling anchor $(-4096/\beta^{10})\W \to 4\sin^3 t$.
+
+First, an odd-derivative pairing identity for $K_+ * K_+$ proves global denominator positivity $F_B(t) > 0$ on $(0,\pi)$ (Theorem~\ref{thm:FB}). Second, we prove the global convolution identity $F_A = -K_+ * (\cos(\cdot)K_+')$ and derive a pointwise-positive half-range integral for the endpoint cubic coefficient $c_3(\beta)$ in $\W(\pi - d) = -4 c_3 B_\pi d^3 + O(d^5)$:
+\[
+c_3(\beta) = \frac{2\beta^3}{3\pi} \int_0^{\pi/2} \sin^2 u \cos^3 u\, I_2(2\beta\sin u)\, I_1(2\beta\cos u)\,du > 0 \qquad (\forall \beta > 0).
+\]
+Together with $B_\pi(\beta) > 0$, this unconditionally proves $\W(t;\beta) < 0$ near $t=\pi$ for every $\beta > 0$ (Theorem~\ref{thm:endpoint-pos}), via the Bessel differential identity $x I_1'(x) - I_1(x) = x I_2(x)$. Third, Laplace saddle analysis yields the exact cancellation law $\lim_{\beta \to \infty} -\beta^{-1}\log\bigl(|c_3 B_\pi|/(c_3^{\mathrm{abs}} B_\pi^{\mathrm{abs}})\bigr) = 8 - 4\sqrt{2}$ (Theorem~\ref{thm:cancel}). Fourth, we give a self-contained proof of global strict ratio ordering with explicit gap $r_{m+1}(\beta) - r_m(\beta) > 2(2m+1)/\beta^2 > 0$ for all $m \ge 1, \beta > 0$ (Proposition~\ref{prop:ratio-order}). Fifth, a smooth $\beta$-parametrized two-mode perturbation (Theorem~\ref{thm:nogo}) keeps $F_B$, positivity, global strict ratio ordering, and every small-$\beta$ jet unchanged while flipping the sign of $c_3(R)$, proving these structural data cannot jointly imply $c_3 > 0$ or global Wronskian negativity. Algebraic, combinatorial, recurrence, and admissibility certificates are machine-checked in standalone zero-Mathlib Lean~4.36.0 (27 audited declarations, 0 \texttt{sorry}, 0 custom axioms), complemented by an AST-audited zero-float SymPy verifier and a separated 180-decimal diagnostic harness.
+\end{abstract}
+
+\section{The question, motivation, and exact status of the results}
+\label{sec:intro}
+
+The following sine-series ratio-monotonicity conjecture arises after an exact Wronskian reduction of a surface-positivity and bridge-monotonicity problem for the killed von Mises bridge and two-dimensional $U(1)$ lattice gauge expansions~\cite{Eriksson2026Bridge,Eriksson2026TwoScale}. For every coupling $\beta > 0$, write $I_m = I_m(\beta)$ for the modified Bessel function of the first kind of integer order $m \in \Z$, and set
+\begin{equation}
+\label{eq:ab-def}
+a_m(\beta) = I_m^2\bigl((m-1)I_{m-1}^2 + (m+1)I_{m+1}^2\bigr),
+\qquad
+b_m(\beta) = m I_m^4 \qquad (m \ge 1),
+\end{equation}
+with sine sums
+\begin{equation}
+\label{eq:FA-FB}
+F_A(t;\beta) = \sum_{m=1}^{\infty} a_m(\beta)\sin(mt),
+\qquad
+F_B(t;\beta) = \sum_{m=1}^{\infty} b_m(\beta)\sin(mt),
+\end{equation}
+and associated Wronskian $\W(t;\beta) = 2\bigl(F_A'(t;\beta)F_B(t;\beta) - F_A(t;\beta)F_B'(t;\beta)\bigr)$, where primes denote differentiation with respect to $t$.
+
+\begin{conjecture}[Bessel Wronskian conjecture]
+\label{conj:main}
+For every $\beta > 0$,
+\[
+F_B(t;\beta) > 0, \qquad \left(\frac{F_A}{F_B}\right)'(t;\beta) < 0 \qquad (0 < t < \pi).
+\]
+Equivalently, $F_B(t;\beta) > 0$ and $\W(t;\beta) < 0$ for all $t \in (0,\pi)$ and all $\beta > 0$.
+\end{conjecture}
+
+This revised paper (v2 of \texttt{ARR-2026-3FHSR0Q6W49X38F6}) cleanly separates what holds unconditionally from what a kernel-and-anchor proof architecture cannot establish:
+\begin{enumerate}
+\item \textbf{Global denominator positivity (Theorem~\ref{thm:FB}):} $F_B(t;\beta) > 0$ for all $t \in (0,\pi)$ and $\beta > 0$, proved directly from the Neumann--Graf kernel $K_+$ via a three-line odd-derivative pairing lemma.
+\item \textbf{Unconditional endpoint closure (Theorem~\ref{thm:endpoint-pos}):} $B_\pi(\beta) > 0$ and $c_3(\beta) > 0$ for every $\beta > 0$, via a new pointwise-positive half-range integral representation for $c_3(\beta)$; hence $\W(t;\beta) < 0$ in a punctured left neighborhood of $t = \pi$ for every $\beta > 0$.
+\item \textbf{Exponential parity loss (Theorem~\ref{thm:cancel}):} positive-term envelopes lose the exact exponential factor $\exp(-(8-4\sqrt{2})\beta)$ at $t = \pi$.
+\item \textbf{Global quantitative ratio ordering (Proposition~\ref{prop:ratio-order}):} a self-contained proof that $r_{m+1}(\beta) - r_m(\beta) > 2(2m+1)/\beta^2 > 0$ for every $m \ge 1$ and $\beta > 0$.
+\item \textbf{Structural non-identifiability (Theorem~\ref{thm:nogo}):} keeping $F_B$, coefficient positivity, global strict ratio ordering, and the complete small-$\beta$ Taylor jet fixed does \emph{not} force $c_3 > 0$ or $\W < 0$ near $t = \pi$.
+\end{enumerate}
+
+The global interior assertion $\W(t;\beta) < 0$ for all $t \in (0,\pi)$ is \emph{not} proved here, nor do the perturbations in Theorem~\ref{thm:nogo} refute Conjecture~\ref{conj:main} (they intentionally violate the Bessel convolution identity $F_A = -K_+ * (\cos(\cdot)K_+')$ and Bessel recurrences).
+
+The Wronskian expansion itself is elementary: for any absolutely convergent sine series $F_a(t) = \sum_{m \ge 1} a_m \sin(mt)$ and $F_b(t) = \sum_{m \ge 1} b_m \sin(mt)$ with absolutely convergent derivatives, expanding the product and antisymmetrizing over pairs $m < n$ gives
+\begin{equation}
+\label{eq:wronskian-id}
+2(F_a' F_b - F_a F_b')
+= \sum_{1 \le m < n} (a_m b_n - a_n b_m)
+\bigl[(m-n)\sin((m+n)t) + (m+n)\sin((n-m)t)\bigr].
+\end{equation}
+Since $I_m(\beta) \le (\beta/2)^m e^\beta / m!$ for all $m \ge 0$, every Bessel series and its termwise derivatives of all orders converge locally uniformly in $(t,\beta) \in \R \times (0,\infty)$, justifying all rearrangements and term-by-term differentiations below.
+
+\section{The convolution kernel closes $F_B > 0$}
+\label{sec:FB}
+
+The Neumann--Graf addition theorem~\cite[§10.44(ii)]{DLMF,Watson1944} provides the two parity forms of the smooth $2\pi$-periodic kernel:
+\begin{align}
+K_+(\varphi) &:= I_0\!\left(2\beta \cos\frac{\varphi}{2}\right) = \sum_{m \in \Z} I_m(\beta)^2 e^{im\varphi}, \label{eq:Kplus}\\
+K_-(\varphi) &:= I_0\!\left(2\beta \sin\frac{\varphi}{2}\right) = \sum_{m \in \Z} (-1)^m I_m(\beta)^2 e^{im\varphi} = K_+(\pi - \varphi). \label{eq:Kminus}
+\end{align}
+Because $I_0$ is an even entire function, both $K_+$ and $K_-$ are smooth, even, and $2\pi$-periodic on $\R$. Defining normalized periodic convolution on $\T = \R / 2\pi\Z$ by $(f * g)(t) = (2\pi)^{-1}\int_{-\pi}^{\pi} f(s)g(t-s)\,ds$, Parseval multiplication of Fourier coefficients gives
+\begin{equation}
+\label{eq:P4}
+P_4(t;\beta) := (K_+ * K_+)(t) = (K_- * K_-)(t) = \sum_{m \in \Z} I_m(\beta)^4 e^{imt},
+\qquad
+F_B(t;\beta) = -\frac{1}{2} P_4'(t;\beta).
+\end{equation}
+
+\begin{lemma}[Strict circular convolution]
+\label{lem:conv}
+Let $q \in C^1(\T)$ be an even $2\pi$-periodic function that is strictly decreasing on $[0,\pi]$ with $q'(v) < 0$ for all $v \in (0,\pi)$. Then $(q * q)'(t) < 0$ for every $t \in (0,\pi)$.
+\end{lemma}
+
+\begin{proof}
+Differentiating under the integral and substituting $v = t - s \in (-\pi,\pi)$ gives
+\[
+(q * q)'(t) = \frac{1}{2\pi} \int_{-\pi}^{\pi} q(t - v)\, q'(v)\,dv.
+\]
+Since $q$ is even, $q'$ is odd ($q'(-v) = -q'(v)$). Splitting the integral over $(-\pi,0)$ and $(0,\pi)$ and pairing $-v$ with $v \in (0,\pi)$ yields the exact identity
+\begin{equation}
+\label{eq:conv-pair}
+(q * q)'(t) = \frac{1}{2\pi} \int_{0}^{\pi} \bigl(q(t-v) - q(t+v)\bigr)\, q'(v)\,dv.
+\end{equation}
+For every $(t,v) \in (0,\pi)^2$, the trigonometric identity
+\[
+\cos(t-v) - \cos(t+v) = 2\sin t \sin v > 0
+\]
+implies $\cos(t-v) > \cos(t+v)$, and hence the geodesic distance to $0$ on $\T$, given by $d_\T(\theta,0) = \arccos(\cos\theta) \in [0,\pi]$, satisfies $d_\T(t-v,0) < d_\T(t+v,0)$. Because $q$ is even and strictly decreasing on $[0,\pi]$, it depends only on $d_\T(\cdot,0)$ and is strictly decreasing in it; therefore $q(t-v) > q(t+v)$ for every $(t,v) \in (0,\pi)^2$. Since $q'(v) < 0$ everywhere on $(0,\pi)$, the integrand in~\eqref{eq:conv-pair} is strictly negative at every point of $(0,\pi)$, proving $(q * q)'(t) < 0$.
+\end{proof}
+
+\begin{theorem}[Global denominator positivity]
+\label{thm:FB}
+For every $\beta > 0$ and every $t \in (0,\pi)$, $F_B(t;\beta) > 0$.
+\end{theorem}
+
+\begin{proof}
+The kernel $K_+(\varphi) = I_0(2\beta\cos(\varphi/2))$ is smooth, even, and $2\pi$-periodic. For $v \in (0,\pi)$, $\sin(v/2) > 0$, $\cos(v/2) > 0$, and $I_0'(x) = I_1(x) > 0$ for all $x > 0$, so
+\[
+K_+'(v) = -\beta \sin\!\left(\frac{v}{2}\right) I_1\!\left(2\beta \cos\frac{v}{2}\right) < 0 \qquad (0 < v < \pi).
+\]
+In particular $K_+$ is strictly decreasing on $[0,\pi]$. Applying Lemma~\ref{lem:conv} to~\eqref{eq:P4} yields $P_4'(t;\beta) < 0$ and hence $F_B(t;\beta) = -\frac{1}{2}P_4'(t;\beta) > 0$ for all $t \in (0,\pi)$.
+\end{proof}
+
+This closes the first half of Conjecture~\ref{conj:main} without any alternating majorization.
+
+\section{The exact small-coupling anchor}
+\label{sec:anchor}
+
+Using the power series $I_m(\beta) = \sum_{k=0}^\infty \frac{(\beta/2)^{m+2k}}{k!(m+k)!}$, the lowest modes satisfy
+\[
+a_1 = \frac{\beta^6}{128} + O(\beta^8), \quad
+b_1 = \frac{\beta^4}{16} + O(\beta^6), \quad
+a_2 = \frac{\beta^6}{256} + O(\beta^8), \quad
+b_2 = \frac{\beta^8}{2048} + O(\beta^{10}),
+\]
+while $a_m = O(\beta^{4m-2})$ for $m \ge 2$ and $b_m = O(\beta^{4m})$ for $m \ge 1$. In~\eqref{eq:wronskian-id}, the unique term of order $\beta^{10}$ is $(m,n)=(1,2)$ via $-a_2 b_1$, which carries the trigonometric factor $(1-2)\sin(3t) + (1+2)\sin t = 3\sin t - \sin(3t) = 4\sin^3 t$. All remaining terms in~\eqref{eq:wronskian-id} are $O(\beta^{12})$ uniformly in $t$. Therefore, uniformly for $t \in [0,\pi]$ as $\beta \downarrow 0$,
+\begin{equation}
+\label{eq:anchor}
+\W(t;\beta) = -\frac{\beta^{10}}{1024} \sin^3 t + O(\beta^{12}),
+\qquad
+-\frac{4096}{\beta^{10}} \W(t;\beta) \longrightarrow 4\sin^3 t.
+\end{equation}
+While~\eqref{eq:anchor} certifies $\W(t;\beta) < 0$ on every compact subinterval of $(0,\pi)$ for sufficiently small $\beta$, the uniform absolute $O(\beta^{12})$ remainder provides no relative control near $t = \pi$, where $\sin^3 t$ vanishes to third order.
+
+\section{Exact endpoint reduction and pointwise-positive closure of $c_3(\beta) > 0$}
+\label{sec:endpoint}
+
+Put $d = \pi - t$. Since $\sin(m(\pi - d)) = (-1)^{m+1}\sin(md) = (-1)^{m+1}\bigl(md - \frac{1}{6}m^3 d^3 + O(d^5)\bigr)$, expanding $F_A(\pi-d)$ and $F_B(\pi-d)$ around $d = 0$ isolates the endpoint coefficients.
+
+For the linear coefficient of $F_A(\pi-d)$, grouping terms edgewise by $I_m^2 I_{m+1}^2$ yields the finite telescoping identity (machine-checked in Lean~4 for arbitrary sequences $w_m = I_m^2$):
+\[
+\sum_{m=1}^{N} (-1)^{m+1} m a_m = (-1)^{N+1} N(N+1) I_N^2 I_{N+1}^2 \longrightarrow 0 \qquad (N \to \infty),
+\]
+so the linear term vanishes identically:
+\begin{equation}
+\label{eq:linear-cancel}
+\sum_{m=1}^{\infty} (-1)^{m+1} m a_m = 0.
+\end{equation}
+For the cubic term, the same edgewise grouping uses $(m+1)^3 m - m^3(m+1) = m(m+1)(2m+1)$ to give the finite telescoping identity
+\[
+-\sum_{m=1}^{N+1} (-1)^{m+1} m^3 a_m = \sum_{m=1}^{N} (-1)^{m+1} m(m+1)(2m+1) I_m^2 I_{m+1}^2 - (-1)^{N+2}(N+1)^3(N+2) I_{N+1}^2 I_{N+2}^2.
+\]
+Sending $N \to \infty$, we define
+\begin{align}
+c_3(\beta) &:= -\frac{1}{6}\sum_{m=1}^{\infty} (-1)^{m+1} m^3 a_m = \frac{1}{6}\sum_{m=1}^{\infty} (-1)^{m+1} m(m+1)(2m+1) I_m^2 I_{m+1}^2, \label{eq:c3-def}\\
+B_\pi(\beta) &:= \sum_{m=1}^{\infty} (-1)^{m+1} m^2 I_m^4. \label{eq:Bpi-def}
+\end{align}
+Then $F_A(\pi - d) = c_3(\beta) d^3 + O(d^5)$ and $F_B(\pi - d) = B_\pi(\beta) d + O(d^3)$ as $d \to 0$, and substituting into $\W(\pi - d) = 2\bigl(F_A(\pi-d)\frac{d}{dd}F_B(\pi-d) - (\frac{d}{dd}F_A(\pi-d))F_B(\pi-d)\bigr)$ gives the exact cubic endpoint law
+\begin{equation}
+\label{eq:endpoint-cubic}
+\W(\pi - d;\beta) = -4 c_3(\beta) B_\pi(\beta)\, d^3 + O(d^5),
+\qquad
+\lim_{t \uparrow \pi} \frac{-\W(t;\beta)}{\sin^3 t} = 4 c_3(\beta) B_\pi(\beta).
+\end{equation}
+
+We now prove that \emph{both} $B_\pi(\beta)$ and $c_3(\beta)$ admit exact pointwise-positive half-range integral representations, resolving the sign of $\W$ near $t = \pi$ for every $\beta > 0$.
+
+\begin{theorem}[Global convolution identity for $F_A$ and pointwise-positive endpoint integrals]
+\label{thm:endpoint-pos}
+For every $\beta > 0$:
+\begin{enumerate}
+\item[(a)] The numerator sine series admits the exact periodic convolution representation
+\begin{equation}
+\label{eq:FA-conv}
+F_A(t;\beta) = -\bigl(K_+ * (\cos(\cdot) K_+')\bigr)(t)
+= -\frac{1}{2\pi}\int_{0}^{2\pi} K_+(t-\varphi)\,\cos\varphi\,K_+'(\varphi)\,d\varphi.
+\end{equation}
+\item[(b)] The denominator endpoint coefficient satisfies
+\begin{equation}
+\label{eq:Bpi-int}
+B_\pi(\beta) = \frac{\beta^2}{\pi} \int_0^{\pi/2} \sin u \cos u\, I_1(2\beta\cos u)\, I_1(2\beta\sin u)\,du > 0.
+\end{equation}
+\item[(c)] Writing $y = 2\beta\sin u$, $z = 2\beta\cos u$, and $f(x) = I_1(x)/2$, the numerator cubic coefficient satisfies the pre-Bessel signed half-range identity
+\begin{equation}
+\label{eq:c3-signed}
+c_3(\beta) = \frac{1}{6\pi}\int_0^{\pi/2} \widetilde{J}(u,\beta)\,du,
+\qquad
+\widetilde{J}(u,\beta) := \frac{y^2 z^3}{2\beta^2} f'(y) f(z) - y z\, f(y) f(z),
+\end{equation}
+and, after symmetrization and application of the Bessel differential identity $x I_1'(x) - I_1(x) = x I_2(x)$, the exact pointwise-positive half-range integral representation
+\begin{equation}
+\label{eq:c3-pos}
+c_3(\beta) = \frac{2\beta^3}{3\pi} \int_0^{\pi/2} \sin^2 u \cos^3 u\, I_2(2\beta\sin u)\, I_1(2\beta\cos u)\,du > 0.
+\end{equation}
+\end{enumerate}
+Consequently, $4 c_3(\beta) B_\pi(\beta) > 0$ for every $\beta > 0$, so for every $\beta > 0$ there exists $\delta(\beta) > 0$ such that $\W(t;\beta) < 0$ for all $t \in (\pi - \delta(\beta), \pi)$.
+\end{theorem}
+
+\begin{proof}
+\emph{Part (a).} Differentiating~\eqref{eq:Kplus} gives $K_+'(\varphi) = \sum_{m \in \Z} i m I_m^2 e^{im\varphi}$. Multiplying by $-2i\cos\varphi = -i(e^{i\varphi} + e^{-i\varphi})$ shifts indices by $\pm 1$:
+\[
+-2i\cos\varphi\,K_+'(\varphi) = \sum_{m \in \Z} m I_m^2\bigl(e^{i(m+1)\varphi} + e^{i(m-1)\varphi}\bigr)
+= \sum_{k \in \Z} \bigl((k-1)I_{k-1}^2 + (k+1)I_{k+1}^2\bigr) e^{ik\varphi}.
+\]
+Convolving with $K_+$ multiplies the $k$-th Fourier coefficient by $I_k^2$, yielding
+\[
+\bigl(K_+ * (-2i\cos(\cdot) K_+')\bigr)(t) = \sum_{k \in \Z} \tilde a_k e^{ikt},
+\qquad
+\tilde a_k := I_k^2\bigl((k-1)I_{k-1}^2 + (k+1)I_{k+1}^2\bigr).
+\]
+Since $I_{-n} = I_n$, we have $\tilde a_0 = I_0^2(-I_1^2 + I_1^2) = 0$ and $\tilde a_{-k} = -\tilde a_k$ for all $k \ge 1$, with $\tilde a_k = a_k$ for $k \ge 1$. Hence the right-hand side equals $\sum_{k=1}^\infty a_k (e^{ikt} - e^{-ikt}) = 2i F_A(t;\beta)$. Dividing by $2i$ proves~\eqref{eq:FA-conv}.
+
+\emph{Part (b).} Differentiating~\eqref{eq:P4} twice at $t = \pi$ gives $P_4''(\pi) = -\sum_{m \in \Z} (-1)^m m^2 I_m^4 = 2 B_\pi(\beta)$. On the other hand, differentiating $(K_+ * K_+)(t)$ twice at $t = \pi$, integrating by parts once on $\T$, and using $K_+(\pi - \varphi) = K_-(\varphi)$ (so $K_+'(\pi - \varphi) = -K_-'(\varphi)$) gives
+\[
+2 B_\pi(\beta) = \frac{1}{2\pi}\int_0^{2\pi} K_+''(\pi-\varphi) K_+(\varphi)\,d\varphi
+= \frac{1}{2\pi}\int_0^{2\pi} K_+'(\pi-\varphi) K_+'(\varphi)\,d\varphi
+= -\frac{1}{2\pi}\int_0^{2\pi} K_-'(\varphi) K_+'(\varphi)\,d\varphi.
+\]
+Under $\varphi \mapsto 2\pi - \varphi$, both $K_-'$ and $K_+'$ are odd, so their product is even around $\pi$. Substituting $\varphi = 2u$ ($u \in [0,\pi/2]$, $d\varphi = 2\,du$) maps $\frac{1}{2\pi}\int_0^{2\pi} d\varphi$ to $\frac{2}{\pi}\int_0^{\pi/2} du$. With $y = 2\beta\sin u$, $z = 2\beta\cos u$, and $f(x) = I_1(x)/2$, we have $K_-'(2u) = z f(y)$ and $K_+'(2u) = -y f(z)$, so
+\[
+B_\pi(\beta) = \frac{1}{\pi}\int_0^{\pi/2} y z\, f(y) f(z)\,du
+= \frac{\beta^2}{\pi}\int_0^{\pi/2} \sin u \cos u\, I_1(2\beta\cos u)\, I_1(2\beta\sin u)\,du > 0,
+\]
+since $I_1(x) > 0$ for all $x > 0$.
+
+\emph{Part (c).} From $F_A(\pi-d) = c_3 d^3 + O(d^5)$ we have $6 c_3(\beta) = -F_A'''(\pi)$. Differentiating~\eqref{eq:FA-conv} three times at $t = \pi$ and setting $H(\varphi) := \cos\varphi\, K_+'(\varphi)$ yields
+\[
+6 c_3(\beta) = \frac{1}{2\pi}\int_0^{2\pi} K_+'''(\pi-\varphi)\, H(\varphi)\,d\varphi
+= -\frac{1}{2\pi}\int_0^{2\pi} K_-'''(\varphi)\, H(\varphi)\,d\varphi
+= \frac{1}{2\pi}\int_0^{2\pi} K_-''(\varphi)\, H'(\varphi)\,d\varphi,
+\]
+where the second equality uses $K_+(\pi-\varphi) = K_-(\varphi)$ (hence $K_+'''(\pi-\varphi) = -K_-'''(\varphi)$) and the third is a single integration by parts on $\T$ (periodicity eliminates all boundary terms). Since $K_-''$ and $H'$ are both even around $\varphi = \pi$, substituting $\varphi = 2u$ gives
+\begin{equation}
+\label{eq:c3-raw}
+c_3(\beta) = \frac{1}{6\pi}\int_0^{\pi/2} 2 K_-''(2u)\, H'(2u)\,du.
+\end{equation}
+Using $\frac{d}{d\varphi} = \frac{1}{2}\frac{d}{du}$, $\frac{dy}{du} = z$, and $\frac{dz}{du} = -y$, direct differentiation of $K_-'(2u) = z f(y)$ and $H(2u) = -\cos(2u)\, y f(z)$ yields
+\begin{align*}
+K_-''(2u) &= \frac{1}{2}\bigl(z^2 f'(y) - y f(y)\bigr),\\
+H'(2u) &= \sin(2u)\, y f(z) + \frac{1}{2}\cos(2u)\bigl(y^2 f'(z) - z f(z)\bigr).
+\end{align*}
+Form the product $E(u) := 2 K_-''(2u) H'(2u)$ and apply the involution $u \mapsto \frac{\pi}{2} - u$, which swaps $y \leftrightarrow z$, preserves $\sin(2u) = \frac{yz}{2\beta^2}$, and negates $\cos(2u)$. Every term proportional to $\cos(2u)$ is odd under this involution (note that $(z^2 f'(y) - y f(y))(y^2 f'(z) - z f(z))$ is symmetric under $y \leftrightarrow z$, so multiplying by $\cos(2u)$ makes it odd!) and integrates to zero on $[0,\pi/2]$. Retaining only the $\sin(2u)$ part gives
+\[
+E_{\mathrm{even}}(u) := \frac{E(u) + E(\tfrac{\pi}{2}-u)}{2}
+= \frac{yz}{4\beta^2}\Bigl[y z^2 f'(y) f(z) + z y^2 f'(z) f(y) - 4\beta^2 f(y) f(z)\Bigr].
+\]
+By $u \leftrightarrow \frac{\pi}{2}-u$ symmetry, the first two terms inside the bracket have identical integrals on $[0,\pi/2]$; combining them gives $\widetilde{J}(u,\beta) = \frac{y^2 z^3}{2\beta^2}f'(y)f(z) - yz f(y)f(z)$, proving~\eqref{eq:c3-signed}.
+
+Finally, substitute the Pythagorean identity $4\beta^2 = y^2 + z^2$ directly into $E_{\mathrm{even}}(u)$:
+\begin{equation}
+\label{eq:c3-pyth}
+E_{\mathrm{even}}(u) = \frac{yz}{4\beta^2}\Bigl[z^2\bigl(y f'(y) - f(y)\bigr) f(z) + y^2\bigl(z f'(z) - f(z)\bigr) f(y)\Bigr].
+\end{equation}
+By the standard modified Bessel differential identity $x I_1'(x) - I_1(x) = x I_2(x)$~\cite[§10.29]{DLMF}, we have $x f'(x) - f(x) = \frac{1}{2} x I_2(x)$ for all $x > 0$. Substituting this into~\eqref{eq:c3-pyth} (along with $f(x) = I_1(x)/2$) yields
+\[
+E_{\mathrm{even}}(u) = \frac{y^2 z^2}{16\beta^2}\Bigl[z\, I_2(y) I_1(z) + y\, I_1(y) I_2(z)\Bigr] > 0 \qquad (0 < u < \pi/2).
+\]
+Again both terms have equal integral under $u \mapsto \frac{\pi}{2}-u$, so
+\[
+c_3(\beta) = \frac{1}{6\pi}\int_0^{\pi/2} \frac{y^2 z^3}{8\beta^2}\, I_2(y) I_1(z)\,du
+= \frac{2\beta^3}{3\pi}\int_0^{\pi/2} \sin^2 u \cos^3 u\, I_2(2\beta\sin u)\, I_1(2\beta\cos u)\,du > 0,
+\]
+since $I_1(x) > 0$ and $I_2(x) > 0$ for every $x > 0$. Combining~\eqref{eq:endpoint-cubic}, \eqref{eq:Bpi-int}, and~\eqref{eq:c3-pos} gives $\W(t;\beta) < 0$ in a punctured left neighborhood of $t = \pi$ for every $\beta > 0$.
+\end{proof}
+
+\begin{remark}[Where Bessel structure enters]
+\label{rem:signed-vs-pos}
+The pre-Bessel identity~\eqref{eq:c3-signed} holds for \emph{any} smooth even kernel $K_+(\varphi) = g(2\beta\cos(\varphi/2))$ with $g' = 2f$ and $F_A = -K_+ * (\cos(\cdot)K_+')$, and its integrand $\widetilde{J}(u,\beta)$ is \emph{not} pointwise positive: as $u \uparrow \pi/2$ ($z \downarrow 0$, $y \to 2\beta$), $\widetilde{J}(u,\beta) \sim -\frac{\beta}{2}f(2\beta)z^2 < 0$, creating a negative boundary lobe (see Figure~\ref{fig:integrands}(a)). Converting~\eqref{eq:c3-signed} into the pointwise-positive integral~\eqref{eq:c3-pos} requires the specific modified Bessel differential identity $x I_1'(x) - I_1(x) = x I_2(x) > 0$ (which is equivalent to $x f'(x) > f(x)$, i.e., strict super-linearity of $I_1$). This anticipates why Theorem~\ref{thm:nogo} succeeds by perturbing $F_A$ outside the class of Bessel-generated sine series.
+\end{remark}
+
+\section{The exponential parity loss}
+\label{sec:cancel}
+
+Even though $c_3(\beta) > 0$ and $B_\pi(\beta) > 0$ are now proved globally by exact signed convolution identities, any argument that replaces the alternating series~\eqref{eq:c3-def}--\eqref{eq:Bpi-def} by their positive-term envelopes
+\begin{equation}
+\label{eq:envelopes}
+c_3^{\mathrm{abs}}(\beta) := \frac{1}{6}\sum_{m=1}^{\infty} m(m+1)(2m+1) I_m^2 I_{m+1}^2,
+\qquad
+B_\pi^{\mathrm{abs}}(\beta) := \sum_{m=1}^{\infty} m^2 I_m^4
+\end{equation}
+suffers an exponential loss. We first record the uniform Bessel and moment bounds needed to control the Laplace tails without heuristic interchange of asymptotic series.
+
+\begin{lemma}[Fixed-order asymptotics and global moment bounds]
+\label{lem:bounds}
+For every fixed integer $n \ge 0$ and $w_0 > 0$,
+\begin{equation}
+\label{eq:In-asymp}
+I_n(w) = \frac{e^w}{\sqrt{2\pi w}}\bigl(1 + O_{n,w_0}(w^{-1})\bigr) \qquad (w \ge w_0),
+\end{equation}
+and $0 < I_n(w) \le e^w$ for all $w > 0$. Moreover, for each integer $k \ge 0$ there is a constant $C_k > 0$ such that
+\begin{equation}
+\label{eq:Sk-bound}
+S_k(\beta) := \sum_{m=0}^{\infty} (m+1)^k I_m(\beta) \le C_k (1+\beta)^k e^\beta \qquad (\beta > 0).
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+For integer order $n \ge 0$, the integral representation $I_n(w) = \frac{1}{\pi}\int_0^\pi e^{w\cos\theta}\cos(n\theta)\,d\theta$ immediately gives $|I_n(w)| \le e^w$, while $I_n(w) > 0$ for $w > 0$ follows from its positive power series. The standard one-saddle expansion at $\theta = 0$ (with the tail $\theta \in [\delta,\pi]$ bounded by $e^{w\cos\delta}$) yields~\eqref{eq:In-asymp} with uniform $O_{n,w_0}(w^{-1})$ relative error on $[w_0,\infty)$~\cite[§10.40]{DLMF,Olver1997}.
+
+For~\eqref{eq:Sk-bound}, set $s = (1+\beta)^{-1} \in (0,1)$. Since $u^k e^{-u}$ is bounded on $[0,\infty)$ and $(m+1)^k \le 2^k(1 + m^k)$, there exists $C_k' > 0$ such that $(m+1)^k \le C_k' s^{-k} e^{sm}$ for all $m \ge 0$. Using the generating function $\sum_{m \in \Z} I_m(\beta) e^{sm} = e^{\beta\cosh s}$ and positivity of $I_m(\beta)$ gives
+\[
+S_k(\beta) \le C_k' s^{-k} \sum_{m=0}^{\infty} e^{sm} I_m(\beta) \le C_k' (1+\beta)^k e^{\beta\cosh s}.
+\]
+Because $\beta(\cosh s - 1) = \beta \sum_{j=1}^\infty \frac{s^{2j}}{(2j)!} \le \frac{\beta}{(1+\beta)^2}\cosh(1) \le \cosh(1)$ uniformly for $\beta > 0$, we obtain~\eqref{eq:Sk-bound} with $C_k = C_k' e^{\cosh 1}$.
+\end{proof}
+
+\begin{theorem}[Endpoint cancellation exponent]
+\label{thm:cancel}
+As $\beta \to \infty$,
+\begin{align}
+c_3(\beta) &= \frac{\beta^{3/2} e^{2\sqrt{2}\beta}}{24 \cdot 2^{1/4}\,\pi^{3/2}}\bigl(1 + O(\beta^{-1})\bigr), \label{eq:c3-asymp}\\
+B_\pi(\beta) &= \frac{\beta^{1/2} e^{2\sqrt{2}\beta}}{4 \cdot 2^{3/4}\,\pi^{3/2}}\bigl(1 + O(\beta^{-1})\bigr). \label{eq:Bpi-asymp}
+\end{align}
+Moreover,
+\begin{equation}
+\label{eq:abs-rates}
+\lim_{\beta \to \infty} \frac{1}{\beta}\log c_3^{\mathrm{abs}}(\beta)
+= \lim_{\beta \to \infty} \frac{1}{\beta}\log B_\pi^{\mathrm{abs}}(\beta) = 4,
+\end{equation}
+and therefore
+\begin{equation}
+\label{eq:cancel-law}
+\lim_{\beta \to \infty} -\frac{1}{\beta}\log \frac{|c_3(\beta) B_\pi(\beta)|}{c_3^{\mathrm{abs}}(\beta) B_\pi^{\mathrm{abs}}(\beta)}
+= 8 - 4\sqrt{2} = 2.3431457505\dots
+\end{equation}
+\end{theorem}
+
+\begin{proof}
+Set $x = \sqrt{2}\beta$ and change variable $u = \frac{\pi}{4} + v$ ($v \in [-\frac{\pi}{4}, \frac{\pi}{4}]$). Then
+\[
+y = 2\beta\sin\!\left(\frac{\pi}{4} + v\right) = x(\cos v + \sin v),
+\qquad
+z = 2\beta\cos\!\left(\frac{\pi}{4} + v\right) = x(\cos v - \sin v),
+\]
+so the exponential phase is exactly $y + z = 2x\cos v$, which has a unique nondegenerate global maximum $2x$ at $v = 0$.
+
+\emph{Asymptotics of $c_3(\beta)$.} On the central window $|v| \le x^{-2/5}$, for sufficiently large $x$ both $y$ and $z$ lie in $[x/2, 2x]$, so Lemma~\ref{lem:bounds} gives uniformly there
+\[
+I_2(y) I_1(z) = \frac{e^{y+z}}{2\pi \sqrt{yz}}\bigl(1 + O(x^{-1})\bigr).
+\]
+In the pointwise-positive representation~\eqref{eq:c3-pos}, the amplitude $\sin^2(\frac{\pi}{4}+v)\cos^3(\frac{\pi}{4}+v) (yz)^{-1/2}$ is smooth near $v = 0$; at $v = 0$ its value is $2^{-5/2} x^{-1} = (4\sqrt{2} x)^{-1}$. Splitting the amplitude into its even and odd parts in $v$, the odd part integrates to zero on the symmetric window $|v| \le x^{-2/5}$ because the phase $2x\cos v$ is even, while the even part equals $(4\sqrt{2} x)^{-1}(1 + O(v^2))$. Substituting $v = s/\sqrt{x}$ maps the central window $|v| \le x^{-2/5}$ directly onto $|s| \le x^{1/10}$, with
+\[
+2x\cos\!\left(\frac{s}{\sqrt{x}}\right) = 2x - s^2 + O\!\left(\frac{s^4}{x}\right),
+\]
+where $|s^4/x| \le x^{-3/5} \to 0$ uniformly on $|s| \le x^{1/10}$. Expanding $\exp(O(s^4/x)) = 1 + O(s^4/x)$ and noting that the omitted outer Gaussian tail satisfies $\int_{|s| > x^{1/10}} e^{-s^2}\,ds = O(e^{-x^{1/5}})$, we obtain
+\begin{align*}
+\int_{|v| \le x^{-2/5}} \sin^2 u \cos^3 u\, I_2(y) I_1(z)\,dv
+&= \frac{e^{2x}}{8\sqrt{2}\,\pi x^{3/2}} \int_{|s| \le x^{1/10}} e^{-s^2}\bigl(1 + O(x^{-1} + s^2 x^{-1} + s^4 x^{-1})\bigr)\,ds \\
+&= \frac{e^{2x}}{8\sqrt{2}\,\pi x^{3/2}} \sqrt{\pi}\,\bigl(1 + O(x^{-1})\bigr).
+\end{align*}
+For the complement $x^{-2/5} \le |v| \le \pi/4$, the global bound $0 < I_n(w) \le e^w$ from Lemma~\ref{lem:bounds} gives $0 < \sin^2 u \cos^3 u\, I_2(y) I_1(z) \le e^{2x\cos v}$. Since $1 - \cos v \ge \frac{2}{\pi^2} v^2$ on $[-\pi/4, \pi/4]$, the phase deficit satisfies $2x(1 - \cos v) \ge \frac{4}{\pi^2} x^{1/5}$ throughout $x^{-2/5} \le |v| \le \pi/4$, so the tail integral is $O(e^{2x - (4/\pi^2)x^{1/5}})$, exponentially smaller than the $O(x^{-1})$ relative error of the central window. Multiplying by $\frac{2\beta^3}{3\pi}$ and substituting $x = \sqrt{2}\beta$ yields
+\[
+c_3(\beta) = \frac{2\beta^3}{3\pi} \cdot \frac{e^{2\sqrt{2}\beta}}{8\sqrt{2}\,\pi^{1/2} (\sqrt{2}\beta)^{3/2}}\bigl(1 + O(\beta^{-1})\bigr)
+= \frac{\beta^{3/2} e^{2\sqrt{2}\beta}}{24 \cdot 2^{1/4}\,\pi^{3/2}}\bigl(1 + O(\beta^{-1})\bigr),
+\]
+proving~\eqref{eq:c3-asymp}.
+
+\emph{Asymptotics of $B_\pi(\beta)$.} The identical decomposition applies to the positive integral~\eqref{eq:Bpi-int}. At $v = 0$, $\sin u \cos u = 1/2$ and $I_1(x)^2 = e^{2x}(2\pi x)^{-1}(1 + O(x^{-1}))$; integrating over $|s| \le x^{1/10}$ and bounding the tail by $O(e^{2x - (4/\pi^2)x^{1/5}})$ gives
+\[
+B_\pi(\beta) = \frac{\beta^2}{\pi} \cdot \frac{1}{2} \cdot \frac{e^{2x}}{2\pi x} \sqrt{\frac{\pi}{x}}\bigl(1 + O(x^{-1})\bigr)
+= \frac{\beta^{1/2} e^{2\sqrt{2}\beta}}{4 \cdot 2^{3/4}\,\pi^{3/2}}\bigl(1 + O(\beta^{-1})\bigr),
+\]
+which is~\eqref{eq:Bpi-asymp}.
+
+\emph{The absolute envelopes.} For the lower exponential rate, retaining the single $m = 1$ summand in~\eqref{eq:envelopes} and applying~\eqref{eq:In-asymp} gives $c_3^{\mathrm{abs}}(\beta) \ge I_1(\beta)^2 I_2(\beta)^2 \gg \beta^{-2} e^{4\beta}$ and $B_\pi^{\mathrm{abs}}(\beta) \ge I_1(\beta)^4 \gg \beta^{-2} e^{4\beta}$, so both liminfs of $\beta^{-1}\log(\cdot)$ are at least $4$. For the upper bound, since $m^2 \le (m+1)^2$ and $m(m+1)(2m+1) \le 6(m+1)^3$ for all $m \ge 1$, expanding the fourfold nonnegative products $S_2(\beta) S_0(\beta)^3$ and $S_3(\beta) S_0(\beta)^3$ recovers every summand of $B_\pi^{\mathrm{abs}}$ from the tuple $(m,m,m,m)$ and every summand of $c_3^{\mathrm{abs}}$ from the tuple $(m,m,m+1,m+1)$:
+\begin{equation}
+\label{eq:env-prod}
+B_\pi^{\mathrm{abs}}(\beta) \le S_2(\beta) S_0(\beta)^3,
+\qquad
+c_3^{\mathrm{abs}}(\beta) \le S_3(\beta) S_0(\beta)^3.
+\end{equation}
+By~\eqref{eq:Sk-bound}, both right-hand sides are bounded by a fixed polynomial in $\beta$ times $e^{4\beta}$, proving~\eqref{eq:abs-rates}. Combining~\eqref{eq:c3-asymp}, \eqref{eq:Bpi-asymp}, and~\eqref{eq:abs-rates} yields~\eqref{eq:cancel-law}.
+\end{proof}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig1_parity_loss.pdf}
+\caption{High-precision diagnostic verification of Theorem~\ref{thm:cancel} and the admissibility ratio $c_3(\beta)/\rho(\beta)$ across $\beta \in [4, 64]$. (a)~Logarithmic decay of $|c_3 B_\pi|/(c_3^{\mathrm{abs}} B_\pi^{\mathrm{abs}})$ (slope $8 - 4\sqrt{2}$) and $c_3/\rho$ (slope $4 - 2\sqrt{2}$). (b)~Monotone convergence of secant decay rates to the exact analytic limits.}
+\label{fig:parity-loss}
+\end{figure}
+
+\section{Self-contained global strict coefficient-ratio ordering}
+\label{sec:ratio-order}
+
+In v1 of this manuscript, the strict ordering $a_m(\beta)/b_m(\beta) < a_{m+1}(\beta)/b_{m+1}(\beta)$ for all $m \ge 1$ and $\beta > 0$ was taken as an unproved structural input (verified only asymptotically as $\beta \to \infty$). We now close that gap completely with a short, self-contained proof yielding an explicit uniform quantitative lower bound valid for every $(m,\beta) \in \N_{\ge 1} \times (0,\infty)$.
+
+\begin{proposition}[Global strict coefficient-ratio ordering]
+\label{prop:ratio-order}
+Let $r_m(\beta) := a_m(\beta)/b_m(\beta)$ for $m \ge 1$ and $\beta > 0$. Then for every integer $m \ge 1$ and every $\beta > 0$,
+\begin{equation}
+\label{eq:ratio-gap-lb}
+r_{m+1}(\beta) - r_m(\beta) > \frac{2(2m+1)}{\beta^2} > 0.
+\end{equation}
+Moreover, for each fixed $m \ge 1$,
+\begin{equation}
+\label{eq:ratio-gap-asymp}
+r_{m+1}(\beta) - r_m(\beta) = \frac{4(2m+1)}{\beta^2} + O_m(\beta^{-3}) \qquad (\beta \to \infty).
+\end{equation}
+\end{proposition}
+
+\begin{proof}
+Set $R_m(\beta) := I_{m+1}(\beta)/I_m(\beta) > 0$. From the modified Bessel differential identities $I_{m+1}' = I_m - \frac{m+1}{\beta} I_{m+1}$ and $I_m' = I_{m+1} + \frac{m}{\beta} I_m$~\cite[§10.29]{DLMF}, the quotient $R_m$ satisfies the Riccati differential equation
+\begin{equation}
+\label{eq:riccati}
+R_m'(\beta) = 1 - \frac{2m+1}{\beta} R_m(\beta) - R_m(\beta)^2 \qquad (\beta > 0).
+\end{equation}
+We claim that $R_m'(\beta) > 0$ for all $\beta > 0$ (equivalently, the classical Amos/Tur\'an bound~\cite{Amos1974,Baricz2010,Segura2011}). Indeed, as $\beta \downarrow 0$, $R_m(\beta) = \frac{\beta}{2(m+1)} + O(\beta^3)$, so $R_m'(\beta) = \frac{1}{2(m+1)} + O(\beta^2) > 0$ for small $\beta > 0$. Suppose for contradiction that $\{\beta > 0 : R_m'(\beta) \le 0\}$ is nonempty, and let $\beta_0 > 0$ be its infimum. By continuity $R_m'(\beta_0) = 0$, and since $R_m'(\beta) > 0$ on $(0,\beta_0)$ we must have $R_m''(\beta_0) \le 0$. Yet differentiating~\eqref{eq:riccati} at $\beta_0$ (where $R_m'(\beta_0) = 0$) yields
+\[
+R_m''(\beta_0) = \frac{2m+1}{\beta_0^2} R_m(\beta_0) > 0,
+\]
+a contradiction. Thus $R_m'(\beta) > 0$ everywhere on $(0,\infty)$. Dividing~\eqref{eq:riccati} by $R_m(\beta) > 0$ gives
+\begin{equation}
+\label{eq:amos}
+s := \frac{1}{R_m(\beta)} - R_m(\beta) > \frac{2m+1}{\beta} \qquad (\forall m \ge 0,\ \forall \beta > 0).
+\end{equation}
+
+Now express $r_m$ and $r_{m+1}$ in terms of $R_m$. For $m \ge 2$, the three-term recurrence $I_{m-1} - I_{m+1} = \frac{2m}{\beta} I_m$ gives $I_{m-1}/I_m = \frac{2m}{\beta} + R_m$, so
+\[
+r_m = \frac{m-1}{m}\left(\frac{2m}{\beta} + R_m\right)^2 + \frac{m+1}{m} R_m^2
+= 2 R_m^2 + \frac{4(m-1)}{\beta} R_m + \frac{4m(m-1)}{\beta^2},
+\]
+and this formula holds for $m = 1$ as well, where $r_1 = 2 R_1^2$. Similarly, using $R_{m+1} = R_m^{-1} - \frac{2(m+1)}{\beta}$ in $r_{m+1} = \frac{m}{m+1} R_m^{-2} + \frac{m+2}{m+1} R_{m+1}^2$ and subtracting $r_m$ yields the exact rational identity (verified in Lean~4 and SymPy):
+\[
+r_{m+1}(\beta) - r_m(\beta)
+= \frac{2}{\beta^2}\Bigl[\beta^2\!\left(\frac{1}{R_m^2} - R_m^2\right) - 2\beta\!\left(\frac{m+2}{R_m} + (m-1)R_m\right) + 4(2m+1)\Bigr].
+\]
+Put $t := R_m^{-1} + R_m$ and $d := s - \frac{2m+1}{\beta}$. Note that $R_m^{-2} - R_m^2 = s t$ and $\frac{m+2}{R_m} + (m-1)R_m = (m + \frac{1}{2})t + \frac{3}{2}s$. Substituting $s = \frac{2m+1}{\beta} + d$ produces the exact algebraic decomposition
+\begin{equation}
+\label{eq:gap-decomp}
+r_{m+1}(\beta) - r_m(\beta)
+= \frac{2}{\beta^2}\Bigl[d\bigl(\beta^2 t - 3\beta\bigr) + (2m+1)\Bigr].
+\end{equation}
+By~\eqref{eq:amos}, $d > 0$. Furthermore, since $R_m > 0$ and $m \ge 1$, we have $t = s + 2 R_m > s > \frac{2m+1}{\beta} \ge \frac{3}{\beta}$, whence
+\[
+\beta^2 t - 3\beta = \beta(\beta t - 3) > \beta(2m + 1 - 3) = 2(m-1)\beta \ge 0.
+\]
+Hence $d(\beta^2 t - 3\beta) > 0$, and~\eqref{eq:gap-decomp} immediately gives~\eqref{eq:ratio-gap-lb}.
+
+Finally,~\eqref{eq:ratio-gap-asymp} follows by substituting the fixed-order Hankel expansion $I_k(\beta) = (2\pi\beta)^{-1/2} e^\beta\bigl(1 - \frac{4k^2-1}{8\beta} + \frac{(4k^2-1)(4k^2-9)}{128\beta^2} + O_k(\beta^{-3})\bigr)$~\cite[§10.40]{DLMF} into $r_{m+1} - r_m$ (verified symbolically in our zero-float SymPy suite).
+\end{proof}
+
+\section{A structural no-go theorem}
+\label{sec:nogo}
+
+We now show that the exponential parity loss of Section~\ref{sec:cancel} reflects a genuine logical obstruction: even when global strict ratio ordering (Proposition~\ref{prop:ratio-order}), denominator positivity via the $B$-kernel (Theorem~\ref{thm:FB}), coefficient positivity, and the entire small-$\beta$ Taylor expansion (including~\eqref{eq:anchor}) are all enforced simultaneously, they still cannot force $c_3 > 0$ or global Wronskian negativity.
+
+Let $p = (2, 1, 0, 0, \dots)$. Then
+\begin{equation}
+\label{eq:two-mode}
+\sum_{m=1}^{\infty} (-1)^{m+1} m p_m = 2 - 2 = 0,
+\qquad
+-\frac{1}{6}\sum_{m=1}^{\infty} (-1)^{m+1} m^3 p_m = -\frac{1}{6}(2 - 8) = 1.
+\end{equation}
+For $(A_m, B_m) = (a_m, b_m)$ with $r_m = A_m/B_m$, $D_{12} = r_2 - r_1$, and $D_{23} = r_3 - r_2$, define the explicit admissibility radius
+\begin{equation}
+\label{eq:rho-def}
+\rho(\beta) := \min\!\left\{\frac{A_1(\beta)}{4},\; \frac{A_2(\beta)}{2},\; \frac{D_{12}(\beta)}{2\bigl(2/B_1(\beta) + 1/B_2(\beta)\bigr)},\; \frac{B_2(\beta) D_{23}(\beta)}{2}\right\}.
+\end{equation}
+By Proposition~\ref{prop:ratio-order}, $D_{12}(\beta) > 6/\beta^2 > 0$ and $D_{23}(\beta) > 10/\beta^2 > 0$ for every $\beta > 0$, so $\rho$ is continuous and strictly positive on all of $(0,\infty)$.
+
+\begin{lemma}[Explicit perturbation radius and endpoint asymptotics]
+\label{lem:radius}
+If $|h(\beta)| < \rho(\beta)$ and $\widetilde{A}_m(\beta) = A_m(\beta) + h(\beta)p_m$, then $\widetilde{A}_m(\beta) > 0$ for every $m \ge 1$ and $\widetilde{A}_m(\beta)/B_m(\beta)$ is strictly increasing in $m$ at that $\beta$. Moreover:
+\begin{enumerate}
+\item[(a)] As $\beta \downarrow 0$,
+\begin{equation}
+\label{eq:rho-small}
+\rho(\beta) = \frac{\beta^6}{512}\bigl(1 + O(\beta^2)\bigr).
+\end{equation}
+\item[(b)] As $\beta \to \infty$, there exists a constant $c > 0$ such that
+\begin{equation}
+\label{eq:rho-large}
+\rho(\beta) \ge c\, e^{4\beta} \beta^{-4} \qquad (\beta \ge 1).
+\end{equation}
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Only modes $m = 1, 2$ are perturbed. By~\eqref{eq:rho-def}, $|h| < \rho$ gives $\widetilde{A}_1 = A_1 + 2h > A_1/2 > 0$ and $\widetilde{A}_2 = A_2 + h > A_2/2 > 0$. For the ratio gaps, writing $\tilde r_m = \widetilde{A}_m/B_m$,
+\[
+\tilde r_2 - \tilde r_1 = D_{12} + h\!\left(\frac{1}{B_2} - \frac{2}{B_1}\right)
+\ge D_{12} - |h|\!\left(\frac{2}{B_1} + \frac{1}{B_2}\right) > \frac{D_{12}}{2} > 0,
+\]
+and $\tilde r_3 - \tilde r_2 = D_{23} - h/B_2 > D_{23}/2 > 0$, while $\tilde r_{m+1} - \tilde r_m = r_{m+1} - r_m > 0$ for all $m \ge 3$ by Proposition~\ref{prop:ratio-order}.
+
+For (a), direct power-series expansion (verified symbolically in our zero-float verifier) gives
+\begin{align*}
+r_1(\beta) &= \frac{\beta^2}{8} - \frac{\beta^4}{96} + O(\beta^6), &
+r_2(\beta) &= \frac{8}{\beta^2} + \frac{2}{3} + O(\beta^2), &
+r_3(\beta) &= \frac{24}{\beta^2} + 1 + O(\beta^2),
+\end{align*}
+whence $D_{12}(\beta) = 8\beta^{-2} + O(1)$ and $D_{23}(\beta) = 16\beta^{-2} + O(1)$. Substituting $A_1 = \frac{\beta^6}{128}(1 + \frac{5}{12}\beta^2 + O(\beta^4))$, $A_2 = \frac{\beta^6}{256}(1 + \frac{5}{12}\beta^2 + O(\beta^4))$, $B_1 = \frac{\beta^4}{16} + O(\beta^6)$, and $B_2 = \frac{\beta^8}{2048} + O(\beta^{10})$ into the four entries of~\eqref{eq:rho-def} yields
+\[
+\frac{A_1}{4},\;\frac{A_2}{2},\;\frac{D_{12}}{2(2/B_1 + 1/B_2)} = \frac{\beta^6}{512} + \frac{5\beta^8}{6144} + O(\beta^{10}),
+\qquad
+\frac{B_2 D_{23}}{2} = \frac{\beta^6}{256} + \frac{17\beta^8}{12288} + O(\beta^{10}),
+\]
+which proves~\eqref{eq:rho-small}.
+
+For (b), Lemma~\ref{lem:bounds} gives $B_m(\beta) = \frac{m e^{4\beta}}{4\pi^2 \beta^2}(1 + O(\beta^{-1}))$ and $A_1, A_2 = \Theta(e^{4\beta}\beta^{-2})$ as $\beta \to \infty$, while Proposition~\ref{prop:ratio-order} gives $D_{12}(\beta) = 12\beta^{-2} + O(\beta^{-3})$ and $D_{23}(\beta) = 20\beta^{-2} + O(\beta^{-3})$. Hence the first two entries of~\eqref{eq:rho-def} have scale $e^{4\beta}\beta^{-2}$ and the last two have scale $e^{4\beta}\beta^{-4}$, proving~\eqref{eq:rho-large}.
+\end{proof}
+
+\begin{theorem}[Structural non-identifiability]
+\label{thm:nogo}
+Let $(A_m(\beta), B_m(\beta)) = (a_m(\beta), b_m(\beta))$ be the Bessel coefficient arrays~\eqref{eq:ab-def}. There exist two smooth $\beta$-parametrized families $\widetilde{A}^+ = (\widetilde{A}^+_m(\beta))_{m \ge 1}$ and $\widetilde{A}^- = (\widetilde{A}^-_m(\beta))_{m \ge 1}$ (real-analytic on $(0,\infty)$ and $C^\infty$ on $[0,\infty)$) such that:
+\begin{enumerate}
+\item $B$ is unchanged; hence the convolution kernel $K_+$, the representation $F_B = -\frac{1}{2}(K_+*K_+)'$, and global positivity $F_B > 0$ on $(0,\pi)$ are unchanged;
+\item for every $\beta > 0$, every $\widetilde{A}^\pm_m(\beta) > 0$ and the coefficient ratio $\widetilde{A}^\pm_m(\beta)/B_m(\beta)$ is strictly increasing in $m \ge 1$;
+\item $\widetilde{A}^\pm - A$ is flat at $\beta = 0$ (all derivatives vanish at $\beta = 0^+$), so both families share the exact complete small-$\beta$ asymptotic expansion of $(A,B)$, and in particular the anchor~\eqref{eq:anchor};
+\item at a common coupling $\beta_* = R > 0$, the endpoint linear cancellation~\eqref{eq:linear-cancel} is preserved while the endpoint cubic coefficients satisfy $\tilde c_3^+(R) > 0 > \tilde c_3^-(R)$. Consequently, $\W^+(t;R) < 0 < \W^-(t;R)$ in a punctured left neighborhood of $t = \pi$.
+\end{enumerate}
+Hence items~1--3 cannot jointly imply $c_3 > 0$ or global Wronskian negativity on $(0,\pi)$.
+\end{theorem}
+
+\begin{proof}
+For a scalar smooth amplitude $h : (0,\infty) \to \R$, set $\widetilde{A}_m(\beta) = A_m(\beta) + h(\beta)p_m$ and $\widetilde{B}_m(\beta) = B_m(\beta)$. By~\eqref{eq:two-mode}, the linear endpoint cancellation $\sum_{m \ge 1} (-1)^{m+1} m \widetilde{A}_m = 0$ is preserved identically and the endpoint cubic coefficient becomes $\tilde c_3(\beta) = c_3(\beta) + h(\beta)$.
+
+By Theorem~\ref{thm:cancel} and Lemma~\ref{lem:radius}(b),
+\[
+\frac{c_3(R)}{\rho(R)} = O\!\left(R^{11/2} e^{-(4 - 2\sqrt{2})R}\right) \longrightarrow 0 \qquad (R \to \infty).
+\]
+Fix $R \ge 1$ large enough that $0 < c_3(R) < \rho(R)/4$, and fix $0 < \varepsilon < \rho(R)/4$. For $\sigma \in (0,1]$, define the flat-at-zero bump
+\begin{equation}
+\label{eq:bump}
+\psi_{R,\sigma}(\beta) := \exp\!\left(-\frac{1}{\beta^2} + \frac{1}{R^2} - \frac{2(\beta - R)}{R^3} - \frac{(\beta - R)^2}{\sigma^2}\right) \qquad (\beta > 0),
+\end{equation}
+extended by $\psi_{R,\sigma}(0) = 0$, and set
+\begin{equation}
+\label{eq:hpm}
+h_\pm(\beta) := \bigl(-c_3(R) \pm \varepsilon\bigr)\psi_{R,\sigma}(\beta).
+\end{equation}
+Algebraic simplification of the first three terms in the exponent of~\eqref{eq:bump} gives the exact identity (machine-checked in Lean~4):
+\begin{equation}
+\label{eq:bump-alg}
+-\frac{1}{\beta^2} + \frac{1}{R^2} - \frac{2(\beta - R)}{R^3} = -\frac{(\beta - R)^2(2\beta + R)}{\beta^2 R^3} \le 0 \qquad (\forall \beta > 0),
+\end{equation}
+with equality if and only if $\beta = R$. Therefore, for every $\sigma \in (0,1]$ and every $\beta > 0$,
+\begin{equation}
+\label{eq:bump-bounds}
+0 < \psi_{R,\sigma}(\beta) \le \psi_{R,1}(\beta) \le 1,
+\qquad
+\psi_{R,\sigma}(R) = 1,
+\qquad
+\psi_{R,\sigma}(\beta) \le \exp\!\left(-\frac{(\beta-R)^2}{\sigma^2}\right).
+\end{equation}
+Moreover, $\psi_{R,\sigma}$ is real-analytic on $(0,\infty)$ and extends by $0$ to a $C^\infty$ function flat at $\beta = 0$ because of the $-\beta^{-2}$ term. At $\beta_* = R$, $\tilde c_3^\pm(R) = c_3(R) + h_\pm(R) = \pm\varepsilon$, giving opposite signs.
+
+It remains to select a single $\sigma \in (0,1]$ such that $|h_\pm(\beta)| < \rho(\beta)$ for all $\beta > 0$, without any circular dependence of tail thresholds on $\sigma$. Put $q := c_3(R) + \varepsilon < \rho(R)/2$.
+\begin{itemize}
+\item \emph{Neighborhood of $R$:} By continuity of $\rho$ at $R$, there exists $\delta_0 \in (0, R/2)$ such that $q < \rho(\beta)$ for all $\beta \in U := (R - \delta_0, R + \delta_0)$. By~\eqref{eq:bump-bounds}, $|h_\pm(\beta)| \le q < \rho(\beta)$ on $U$ for \emph{every} $\sigma \in (0,1]$.
+\item \emph{Small-$\beta$ tail ($\sigma$-independent):} By Lemma~\ref{lem:radius}(a), $\rho(\beta) \ge \frac{1}{1024}\beta^6$ for small $\beta > 0$, whereas by~\eqref{eq:bump-bounds}, $\psi_{R,\sigma}(\beta) \le \psi_{R,1}(\beta) = O(e^{-1/\beta^2})$ as $\beta \downarrow 0$. Hence there exists $\beta_0 \in (0, R - \delta_0)$, \emph{independent of $\sigma \in (0,1]$}, such that $q\psi_{R,\sigma}(\beta) \le q\psi_{R,1}(\beta) < \rho(\beta)$ for all $\beta \in (0,\beta_0]$.
+\item \emph{Large-$\beta$ tail ($\sigma$-independent):} By Lemma~\ref{lem:radius}(b), $\rho(\beta) \ge c e^{4\beta}\beta^{-4}$ for $\beta \ge 1$, whereas by~\eqref{eq:bump-bounds}, $\psi_{R,\sigma}(\beta) \le \psi_{R,1}(\beta) \le e^{-(\beta-R)^2}$. Since $e^{-(\beta-R)^2}$ decays super-exponentially relative to $e^{4\beta}\beta^{-4}$, there exists $\beta_1 > R + \delta_0$, \emph{independent of $\sigma \in (0,1]$}, such that $q\psi_{R,\sigma}(\beta) \le q\psi_{R,1}(\beta) < \rho(\beta)$ for all $\beta \ge \beta_1$.
+\item \emph{Fixed compact complement:} The set $K := [\beta_0, \beta_1] \setminus U$ is compact, independent of $\sigma$, and satisfies $|\beta - R| \ge \delta_0$ for all $\beta \in K$. By Proposition~\ref{prop:ratio-order} and continuity, $\rho_{\min} := \min_{\beta \in K} \rho(\beta) > 0$. Using the rightmost inequality in~\eqref{eq:bump-bounds},
+\[
+\sup_{\beta \in K} |h_\pm(\beta)| \le q \exp\!\left(-\frac{\delta_0^2}{\sigma^2}\right).
+\]
+Choosing $\sigma \in (0,1]$ small enough that $q \exp(-\delta_0^2/\sigma^2) < \rho_{\min}$ ensures $|h_\pm(\beta)| < \rho(\beta)$ on $K$ as well.
+\end{itemize}
+Combining all four regions gives $|h_\pm(\beta)| < \rho(\beta)$ for every $\beta > 0$. Lemma~\ref{lem:radius} yields items~1--2, flatness at $0$ yields item~3, and~\eqref{eq:endpoint-cubic} together with $B_\pi(R) > 0$ yields item~4.
+\end{proof}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig2_integrands_and_bump.pdf}
+\caption{(a)~Normalized endpoint integrands on $u \in [0,\pi/2]$ at $\beta = 4$: the pre-Bessel signed integrand $\widetilde{J}(u,\beta)$ exhibits a negative boundary lobe near $u = \pi/2$, whereas the Bessel-reduced integrand $P_{c_3}(u,\beta) = 4\beta^3\sin^2 u\cos^3 u\, I_2(2\beta\sin u)I_1(2\beta\cos u)$ is strictly positive everywhere with identical integral $6\pi c_3(\beta)$. (b)~Flat-at-zero bump $h_\pm(\beta)$ inside the admissibility band and its $\sigma$-uniform tail envelope $\pm q\psi_{R,1}(\beta)$.}
+\label{fig:integrands}
+\end{figure}
+
+\begin{remark}[Exact scope and structural lesson]
+\label{rem:scope}
+Theorem~\ref{thm:nogo} rules out any proof of Conjecture~\ref{conj:main} whose hypotheses use only the $B$-kernel, coefficient positivity, global strict ordering of $A_m/B_m$, and the complete small-$\beta$ jet. Remarkably, Theorem~\ref{thm:endpoint-pos} shows what \emph{does} break the obstruction at the endpoint $t = \pi$: the global convolution identity $F_A = -K_+ * (\cos(\cdot) K_+')$ combined with the modified Bessel differential identity $x I_1'(x) - I_1(x) = x I_2(x)$, neither of which survives the flat-at-zero perturbation $\widetilde{A}^\pm$. Extending this cancellation-preserving mechanism from $t = \pi$ to the full interior $(0,\pi)$ remains the key challenge for Conjecture~\ref{conj:main}.
+\end{remark}
+
+\section{Formal verification, zero-float symbolic suite, and diagnostic kill-test}
+\label{sec:verification}
+
+All proofs in Sections~\ref{sec:FB}--\ref{sec:nogo} are classical analytic arguments; no theorem relies on floating-point or interval arithmetic. To ensure zero algebraic slips and complete reproducibility, the companion MIT-licensed repository (\url{https://github.com/lluiseriksson/bessel-wronskian-endpoint-parity-v2}, tag \texttt{v1.0.0}) provides three strictly separated verification layers:
+
+\begin{enumerate}
+\item \textbf{Standalone zero-Mathlib Lean~4.36.0 formalization} (\texttt{lean/BesselWronskianParity.lean}, audited via \texttt{lean/AuditAxioms.lean} under \texttt{lean -DwarningAsError=true}): 27 machine-checked declarations with 0 \texttt{sorry}, 0 warnings, 0 \texttt{native\_decide}, and 0 custom axioms (relying solely on standard Lean axioms \texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}, with 6 declarations using no axioms at all). Explicitly, Lean verifies all exact algebraic, combinatorial, telescoping, recurrence-decomposition, admissibility-radius, bump-factorization, and $\sigma$-monotonicity certificates (Eqs.~\eqref{eq:wronskian-id}, \eqref{eq:linear-cancel}, \eqref{eq:c3-def}, \eqref{eq:endpoint-cubic}, \eqref{eq:c3-pyth}, \eqref{eq:gap-decomp}, \eqref{eq:two-mode}, \eqref{eq:bump-alg}, the strict positivity core of Proposition~\ref{prop:ratio-order}, the rational bracket $2.343145 < 8 - 4\sqrt{2} < 2.343146$, and the cleared-denominator admissibility checks of Lemma~\ref{lem:radius} and Theorem~\ref{thm:nogo}). Analytic transcendental steps (Bessel integral/ODE properties, Lemma~\ref{lem:conv}, and the Laplace saddle bounds in Lemma~\ref{lem:bounds} and Theorem~\ref{thm:cancel}) are proved analytically in the text and are not claimed to be formalized in Lean.
+\item \textbf{AST-audited zero-float SymPy verifier} (\texttt{python/verify\_zero\_float.py} and \texttt{tests/test\_verify\_zero\_float.py}, passing \texttt{pytest -W error} with 9/9 tests green): enforces a strict AST gate forbidding float literals and floating-point libraries, and verifies exact symbolic identities, exact rational series and Wallis integrations of~\eqref{eq:Bpi-int}--\eqref{eq:c3-pos} through $O(\beta^{14})$, the Hankel expansion~\eqref{eq:ratio-gap-asymp}, the exact saddle prefactors~\eqref{eq:c3-asymp}--\eqref{eq:Bpi-asymp}, and the small-$\beta$ expansion~\eqref{eq:rho-small}.
+\item \textbf{Separated 180-decimal diagnostic kill-test} (\texttt{python/diagnostic\_kill\_test.py}): a pure diagnostic harness (explicit \texttt{RuntimeError} checks, identical under \texttt{python} and \texttt{python -O}, with \texttt{--self-test-mutations} verified to reject injected false predicates). Table~\ref{tab:killtest} summarizes the 180-decimal run.
+\end{enumerate}
+
+\begin{table}[t]
+\centering
+\caption{180-decimal diagnostic kill-test (reproduced by \texttt{python/diagnostic\_kill\_test.py}). Here ``endpoint ratio'' is $|c_3 B_\pi|/(c_3^{\mathrm{abs}} B_\pi^{\mathrm{abs}})$, ``next secant rate'' is $-\Delta\log(\text{ratio})/\Delta\beta$ toward $8 - 4\sqrt{2} \approx 2.34314575$, and ``$c_3$ integral rel.\ err.'' measures agreement between the alternating series~\eqref{eq:c3-def} and the pointwise-positive integral~\eqref{eq:c3-pos}.}
+\label{tab:killtest}
+\begin{tabular}{@{}rccccc@{}}
+\toprule
+$\beta$ & Endpoint ratio & $\log(\text{ratio})$ & Next secant rate & $c_3(\beta)/\rho(\beta)$ & $c_3$ integral rel.\ err. \\
+\midrule
+8  & $3.86868117 \times 10^{-5}$  & $-10.1600118$  & $2.1068310$ & $8.871376 \times 10^{-1}$  & $3.1 \times 10^{-180}$ \\
+16 & $1.85217583 \times 10^{-12}$ & $-27.0146600$  & $2.2301610$ & $3.214441 \times 10^{-3}$  & $9.6 \times 10^{-177}$ \\
+32 & $5.90114568 \times 10^{-28}$ & $-62.6972361$  & $2.2878524$ & $1.035285 \times 10^{-9}$  & $6.3 \times 10^{-169}$ \\
+64 & $9.45545116 \times 10^{-60}$ & $-135.9085142$ & ---         & $2.436199 \times 10^{-24}$ & $2.1 \times 10^{-155}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+At $\beta = 32$ and $d = 10^{-4}$, the quotient $\bigl(\W(\pi-d)/d^3\bigr)/(-4 c_3 B_\pi)$ equals $1.0000009109773$, the sign-flip perturbation has relative size $c_3/A_1 = 1.270694641 \times 10^{-12}$, and the admissibility margin satisfies $\rho/c_3 = 9.659171829 \times 10^8$, placing the sign flip nearly nine orders of magnitude inside the proved admissible radius~\eqref{eq:rho-def}. On a diagnostic grid $\beta \in \{0.1, 1, 8, 32\}$ and $1 \le m \le 15$, the quantitative bound $r_{m+1}(\beta) - r_m(\beta) > 2(2m+1)/\beta^2$ of Proposition~\ref{prop:ratio-order} holds at every point.
+
+\section{Implications for proof design, priority, and limitations}
+\label{sec:discussion}
+
+The proposed kernel-and-anchor programme splits into a sharp architectural picture:
+\begin{enumerate}
+\item \emph{Denominator leg (closed):} The Neumann--Graf convolution $P_4 = K_+ * K_+$ proves $F_B > 0$ globally via Lemma~\ref{lem:conv} and Theorem~\ref{thm:FB}.
+\item \emph{Endpoint leg (closed via Bessel differential structure):} The global convolution $F_A = -K_+ * (\cos(\cdot)K_+')$ together with $x I_1'(x) - I_1(x) = x I_2(x)$ produces the pointwise-positive integral~\eqref{eq:c3-pos}, closing $c_3(\beta) > 0$ and $\W(\pi-d;\beta) < 0$ for small $d > 0$ at every $\beta > 0$.
+\item \emph{Positive-envelope barrier:} Any proof that replaces alternating endpoint sums by absolute envelopes loses $\exp(-(8-4\sqrt{2})\beta)$ (Theorem~\ref{thm:cancel}) and fails at large $\beta$.
+\item \emph{Logical insufficiency of generic structural data:} Even adjoining global strict ratio ordering (Proposition~\ref{prop:ratio-order}) and every small-$\beta$ jet at $\beta = 0$ still fails to determine the endpoint sign (Theorem~\ref{thm:nogo}). A global proof of Conjecture~\ref{conj:main} on $(0,\pi)$ must exploit Bessel-specific structure beyond items~1--3 of Theorem~\ref{thm:nogo}---for instance, propagating the convolution identity~\eqref{eq:FA-conv} into the interior or combining a normalized endpoint window (after factoring $\sin^3 t$) with a cancellation-preserving interior certificate.
+\end{enumerate}
+
+\paragraph{Priority and literature context.}
+The addition theorems~\eqref{eq:Kplus}--\eqref{eq:Kminus} are classical Neumann--Graf identities~\cite{Watson1944,DLMF}, the large-argument Hankel/Laplace expansions are classical~\cite{Olver1997,DLMF}, and the monotonicity $R_m'(\beta) > 0$ equivalent to~\eqref{eq:amos} is a classical Bessel-ratio result going back to Amos~\cite{Amos1974} (see also Simpson--Spector~\cite{SimpsonSpector1984}, Baricz~\cite{Baricz2010}, and Segura~\cite{Segura2011}, as well as machine-checked Amos-bound formalizations in this programme~\cite{Eriksson2026Amos,Eriksson2026Turan}). Ratio monotonicity criteria for power series date back to Biernacki and Krzy\.z~\cite{BiernackiKrzyz1955} and positivity of Bessel trigonometric sums to Askey and Steinig~\cite{AskeySteinig1974}. We claim no novelty for those classical tools. Our specific contributions are: (i)~the global convolution representation~\eqref{eq:FA-conv} and pointwise-positive endpoint integral~\eqref{eq:c3-pos} proving $c_3(\beta) > 0$ unconditionally for all $\beta > 0$; (ii)~the exact logarithmic cancellation rate $8 - 4\sqrt{2}$ in Theorem~\ref{thm:cancel}; (iii)~the self-contained uniform quantitative ratio gap $r_{m+1} - r_m > 2(2m+1)/\beta^2$ in Proposition~\ref{prop:ratio-order}; and (iv)~the flat-at-zero structural non-identifiability theorem (Theorem~\ref{thm:nogo}) with explicit small-$\beta$ radius and $\sigma$-uniform tail control. Related programme records archive the broader killed von Mises bridge reduction and certificate-based closure map~\cite{Eriksson2026Bridge,Eriksson2026TwoScale}. Conjecture~\ref{conj:main} itself remains open in this paper on the full interior $(0,\pi)$.
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}

@@ -1,0 +1,13 @@
+cff-version: 1.2.0
+message: "If you use this software or formalization, please cite the associated AIRR.SCIENCE record."
+title: "Endpoint Parity Loss in a Bessel Wronskian (v2): Lean 4.36.0 Formalization and Verification Suite"
+version: "1.0.0"
+date-released: "2026-12-06"
+license: "MIT"
+url: "https://airr.science/papers/ARR-2026-3FHSR0Q6W49X38F6/"
+repository-code: "https://github.com/lluiseriksson/bessel-wronskian-endpoint-parity-v2"
+authors:
+  - family-names: "Eriksson"
+    given-names: "Lluis"
+    affiliation: "Independent Researcher, Östersund, Sweden"
+    email: "editor@airr.science"
